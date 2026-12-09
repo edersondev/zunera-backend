@@ -160,3 +160,16 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - To filter on a particular test name: `php artisan test --compact --filter=testName` (recommended after making a change to a related file).
 
 </laravel-boost-guidelines>
+
+## Release Tags
+
+Before creating a backend Git tag:
+
+1. Audit all locked PHP dependencies, including development packages, with `docker exec zunera-backend-app-1 composer audit --locked`. Start the development stack first if the app container is stopped.
+2. If audit finds issues, resolve affected packages with targeted Composer updates under the dependency-approval rule above. Rerun the full audit. Do not create a tag unless it reports **0 issues**.
+3. Review changed files and run the backend test suite plus relevant quality checks.
+4. Rerun `composer audit --locked` after all fixes and checks. A production-only audit is not enough for the tag gate.
+5. If files changed, commit and push the release changes as the **last preparation actions**. Complete all audits and checks before commit and push.
+6. Create an annotated tag on the pushed commit and push the tag.
+
+This repository also has `package.json` but no committed `package-lock.json`. Its npm dependencies cannot be included in a reproducible audit gate until a lockfile is added. Once one is committed, also run `npm audit --legacy-peer-deps` before tagging, use `npm audit fix --legacy-peer-deps` for findings, and require **0 vulnerabilities** from both audits.
