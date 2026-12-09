@@ -172,4 +172,4 @@ Before creating a backend Git tag:
 5. If files changed, commit and push the release changes as the **last preparation actions**. Complete all audits and checks before commit and push.
 6. Create an annotated tag on the pushed commit and push the tag.
 
-This repository also has `package.json` but no committed `package-lock.json`. Its npm dependencies cannot be included in a reproducible audit gate until a lockfile is added. Once one is committed, also run `npm audit --legacy-peer-deps` before tagging, use `npm audit fix --legacy-peer-deps` for findings, and require **0 vulnerabilities** from both audits.
+The backend tag gate uses Composer only. Do not require an npm lockfile or npm audit.
