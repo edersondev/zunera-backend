@@ -7,6 +7,7 @@ use App\Exceptions\ProfilePasswordThrottledException;
 use App\Http\Middleware\EnforceSessionLifetime;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\SetRequestLocale;
+use App\Http\Middleware\ValidateAccessOrigin;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(ValidateAccessOrigin::class);
         $middleware->append(SetRequestLocale::class);
         $middleware->statefulApi();
         $middleware->redirectGuestsTo(

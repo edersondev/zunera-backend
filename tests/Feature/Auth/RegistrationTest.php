@@ -6,6 +6,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use App\Notifications\Auth\AccountActivationNotification;
+use App\Services\Access\ActiveTunnelOriginStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,6 +40,44 @@ final class RegistrationTest extends TestCase
 
         Notification::assertSentTo(User::query()->where('email', 'newuser@example.com')->firstOrFail(), AccountActivationNotification::class);
         $this->fromFrontend()->getJson('/api/v1/auth/session')->assertUnauthorized();
+    }
+
+    #[Test]
+    public function queued_registration_links_keep_local_origin_and_follow_public_rotation(): void
+    {
+        Notification::fake();
+        $stateFile = sys_get_temp_dir().'/zunera-registration-'.bin2hex(random_bytes(8)).'.json';
+        config()->set('access.tunnel_origin_file', $stateFile);
+
+        try {
+            $this->fromFrontend()->postJson('/api/v1/auth/register', [
+                'name' => 'Local Person',
+                'email' => 'local@example.com',
+                'password' => 'correct horse battery staple',
+                'password_confirmation' => 'correct horse battery staple',
+            ])->assertCreated();
+            $local = User::query()->where('email', 'local@example.com')->firstOrFail();
+            $localNotification = Notification::sent($local, AccountActivationNotification::class)->last();
+
+            app(ActiveTunnelOriginStore::class)->set('https://first.ngrok-free.app');
+            $this->withServerVariables(['ACCESS_LISTENER' => 'tunnel'])
+                ->withHeader('Origin', 'https://first.ngrok-free.app')
+                ->withHeader('Referer', 'https://first.ngrok-free.app/')
+                ->postJson('https://first.ngrok-free.app/api/v1/auth/register', [
+                    'name' => 'Public Person',
+                    'email' => 'public@example.com',
+                    'password' => 'correct horse battery staple',
+                    'password_confirmation' => 'correct horse battery staple',
+                ])->assertCreated();
+            $public = User::query()->where('email', 'public@example.com')->firstOrFail();
+            $publicNotification = Notification::sent($public, AccountActivationNotification::class)->last();
+
+            app(ActiveTunnelOriginStore::class)->set('https://second.ngrok-free.app');
+            $this->assertStringStartsWith('http://localhost:5173/activate-account?', $localNotification->toMail($local)->actionUrl);
+            $this->assertStringStartsWith('https://second.ngrok-free.app/activate-account?', $publicNotification->toMail($public)->actionUrl);
+        } finally {
+            @unlink($stateFile);
+        }
     }
 
     #[Test]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Data\Access\AccessContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FinancialHistory\ListFinancialHistoryRequest;
 use App\Models\User;
@@ -23,6 +24,9 @@ final class FinancialHistoryController extends Controller
         $user = $request->user();
         $filters = $request->toData();
         $paginator = $service->list($user, $filters);
+        /** @var AccessContext $accessContext */
+        $accessContext = $request->attributes->get(AccessContext::class);
+        $paginator->withPath($accessContext->origin.$request->getPathInfo());
 
         return response()->json([
             'data' => $paginator->items(),

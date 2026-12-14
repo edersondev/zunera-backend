@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Authentication;
 
+use App\Data\Access\QueuedLinkOrigin;
 use App\Models\User;
 use App\Notifications\Auth\AccountActivationNotification;
 use App\Notifications\Auth\PasswordChangedNotification;
@@ -19,7 +20,7 @@ final class AuthenticationNotificationTest extends TestCase
     public function activation_notification_has_localized_copy_link_and_tracking_header(): void
     {
         $user = User::factory()->make(['name' => 'Ana', 'email' => 'ana@example.com']);
-        $notification = new AccountActivationNotification(str_repeat('a', 64));
+        $notification = new AccountActivationNotification(str_repeat('a', 64), new QueuedLinkOrigin('local', 'http://localhost:5173'));
 
         App::setLocale('pt-BR');
         $message = $notification->toMail($user);
@@ -40,7 +41,7 @@ final class AuthenticationNotificationTest extends TestCase
     #[Test]
     public function reset_password_notification_uses_lowercase_uuid_message_id_header(): void
     {
-        $notification = new ResetPasswordNotification('secret-token');
+        $notification = new ResetPasswordNotification('secret-token', new QueuedLinkOrigin('local', 'http://localhost:5173'));
         $message = $notification->toMail(new class
         {
             public function getEmailForPasswordReset(): string
