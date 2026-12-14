@@ -29,7 +29,7 @@ artisan() {
 
 cleanup() {
     if [[ -n "$confirmed_origin" ]]; then
-        artisan access:tunnel:clear || true
+        artisan access:tunnel:clear "$confirmed_origin" || true
     fi
     if [[ -n "$ngrok_pid" ]]; then
         kill "$ngrok_pid" 2>/dev/null || true

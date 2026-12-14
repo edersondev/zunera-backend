@@ -54,4 +54,18 @@ final class TunnelOriginCommandsTest extends TestCase
         $this->artisan('access:tunnel:renew', ['origin' => 'https://old.ngrok-free.app'])->assertExitCode(1);
         $this->assertSame('https://current.ngrok-free.app', app(ActiveTunnelOriginStore::class)->current());
     }
+
+    #[Test]
+    public function an_old_launcher_cannot_clear_a_replacement_origin(): void
+    {
+        $store = app(ActiveTunnelOriginStore::class);
+        $this->artisan('access:tunnel:set', ['origin' => 'https://old.ngrok-free.app'])->assertExitCode(0);
+        $this->artisan('access:tunnel:set', ['origin' => 'https://new.ngrok-free.app'])->assertExitCode(0);
+
+        $this->artisan('access:tunnel:clear', ['origin' => 'https://old.ngrok-free.app'])->assertExitCode(0);
+        $this->assertSame('https://new.ngrok-free.app', $store->current());
+
+        $this->artisan('access:tunnel:clear', ['origin' => 'https://new.ngrok-free.app'])->assertExitCode(0);
+        $this->assertNull($store->current());
+    }
 }

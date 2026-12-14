@@ -73,6 +73,7 @@ kill "$launcher_pid"
 wait "$launcher_pid" 2>/dev/null || true
 launcher_pid=""
 wait_for_log 'access:tunnel:clear'
+grep -q 'access:tunnel:clear https://fake.ngrok-free.app' "$FAKE_ARTISAN_LOG"
 
 : >"$FAKE_ARTISAN_LOG"
 endpoint 'http://localhost:8002'

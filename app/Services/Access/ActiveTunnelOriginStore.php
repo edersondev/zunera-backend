@@ -59,9 +59,15 @@ final class ActiveTunnelOriginStore
         });
     }
 
-    public function clear(): void
+    public function clear(?string $expectedOrigin = null): bool
     {
-        $this->withLock(function (): bool {
+        $expected = $expectedOrigin === null ? null : $this->normalize($expectedOrigin);
+
+        return $this->withLock(function () use ($expected): bool {
+            if ($expected !== null && $this->current() !== $expected) {
+                return false;
+            }
+
             $path = $this->filePath();
             if (is_file($path) && ! unlink($path)) {
                 throw new RuntimeException('Unable to clear active tunnel origin.');
