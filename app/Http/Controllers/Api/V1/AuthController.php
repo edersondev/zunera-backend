@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Data\Access\AccessContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ConfirmAccountActivationRequest;
 use App\Http\Requests\Auth\LoginRequest;
@@ -18,13 +19,14 @@ use App\Services\Authentication\PasswordRecoveryService;
 use App\Services\Authentication\PasswordResetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class AuthController extends Controller
 {
     public function register(RegisterRequest $request, AuthenticationService $auth): JsonResponse
     {
-        $auth->register($request->toData(), $request);
+        $auth->register($request->toData(), $request, $this->accessContext($request));
 
         return response()->json([
             'message' => __('auth.activation_pending'),
@@ -45,6 +47,7 @@ final class AuthController extends Controller
             (string) $request->validated('email'),
             (string) $request->ip(),
             app()->getLocale(),
+            $this->accessContext($request)->queuedLinkOrigin(),
         );
 
         return response()->json(['message' => __('auth.activation_sent')], Response::HTTP_ACCEPTED);
@@ -79,7 +82,7 @@ final class AuthController extends Controller
 
     public function requestRecovery(RequestPasswordRecoveryRequest $request, PasswordRecoveryService $service): JsonResponse
     {
-        $service->request($request->toData());
+        $service->request($request->toData(), $this->accessContext($request)->queuedLinkOrigin());
 
         return response()->json(['message' => __('auth.recovery_sent')], Response::HTTP_ACCEPTED);
     }
@@ -89,5 +92,15 @@ final class AuthController extends Controller
         $service->reset($request->toData());
 
         return response()->json(['message' => __('auth.password_changed')]);
+    }
+
+    private function accessContext(Request $request): AccessContext
+    {
+        $context = $request->attributes->get(AccessContext::class);
+        if (! $context instanceof AccessContext) {
+            throw new LogicException('Validated access context is required for authentication mail.');
+        }
+
+        return $context;
     }
 }

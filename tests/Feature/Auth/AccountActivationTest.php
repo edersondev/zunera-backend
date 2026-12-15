@@ -6,11 +6,13 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use App\Notifications\Auth\AccountActivationNotification;
+use App\Services\Access\ActiveTunnelOriginStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\TestCase;
 
 final class AccountActivationTest extends TestCase
@@ -121,6 +123,31 @@ final class AccountActivationTest extends TestCase
 
         $this->assertNull($user->fresh()?->email_verified_at);
         $this->assertSame(1, DB::table('account_activation_tokens')->where('user_id', $user->id)->count());
+    }
+
+    #[Test]
+    public function queued_public_activation_resend_fails_when_lease_expires_before_delivery(): void
+    {
+        Notification::fake();
+        $stateFile = sys_get_temp_dir().'/zunera-activation-'.bin2hex(random_bytes(8)).'.json';
+        config()->set('access.tunnel_origin_file', $stateFile);
+
+        try {
+            $user = $this->register('resend-public@example.com');
+            app(ActiveTunnelOriginStore::class)->set('https://first.ngrok-free.app');
+            $this->withServerVariables(['ACCESS_LISTENER' => 'tunnel'])
+                ->withHeader('Origin', 'https://first.ngrok-free.app')
+                ->withHeader('Referer', 'https://first.ngrok-free.app/')
+                ->postJson('https://first.ngrok-free.app/api/v1/auth/activation/resend', ['email' => $user->email])
+                ->assertAccepted();
+
+            $notification = Notification::sent($user, AccountActivationNotification::class)->last();
+            $this->travel(61)->seconds();
+            $this->expectException(RuntimeException::class);
+            $notification->toMail($user);
+        } finally {
+            @unlink($stateFile);
+        }
     }
 
     private function register(string $email): User

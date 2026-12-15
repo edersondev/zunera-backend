@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Notifications\Auth;
 
+use App\Data\Access\QueuedLinkOrigin;
+use App\Services\Access\ActiveTunnelOriginStore;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,6 +22,7 @@ final class ResetPasswordNotification extends Notification implements ShouldQueu
     public function __construct(
         #[\SensitiveParameter]
         private readonly string $token,
+        private readonly QueuedLinkOrigin $linkOrigin,
     ) {
         $this->messageId = Str::uuid()->toString();
         $this->onQueue((string) config('authentication.mail.queue', 'auth-mail'));
@@ -36,7 +39,7 @@ final class ResetPasswordNotification extends Notification implements ShouldQueu
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = rtrim((string) config('app.frontend_url'), '/')
+        $url = $this->linkOrigin->resolve(app(ActiveTunnelOriginStore::class))
             .'/reset-password?token='.urlencode($this->token)
             .'&email='.urlencode((string) $notifiable->getEmailForPasswordReset());
 

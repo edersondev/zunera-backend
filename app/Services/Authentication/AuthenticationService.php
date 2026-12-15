@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Authentication;
 
+use App\Data\Access\AccessContext;
 use App\Data\Authentication\LoginData;
 use App\Data\Authentication\RegisterData;
 use App\Exceptions\AuthenticationException as ZuneraAuthenticationException;
@@ -27,17 +28,17 @@ final class AuthenticationService
         private readonly AccountActivationService $activation,
     ) {}
 
-    public function register(RegisterData $data, Request $request): void
+    public function register(RegisterData $data, Request $request, AccessContext $accessContext): void
     {
         try {
-            $user = DB::transaction(function () use ($data, $request): User {
+            $user = DB::transaction(function () use ($data, $request, $accessContext): User {
                 $user = User::query()->create([
                     'name' => $data->name,
                     'email' => $data->email,
                     'password' => Hash::make($data->password),
                 ]);
 
-                $this->activation->sendInitial($user, App::getLocale(), (string) $request->ip());
+                $this->activation->sendInitial($user, App::getLocale(), (string) $request->ip(), $accessContext->queuedLinkOrigin());
 
                 return $user;
             });

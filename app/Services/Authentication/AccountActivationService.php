@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Authentication;
 
+use App\Data\Access\QueuedLinkOrigin;
 use App\Exceptions\AuthenticationException;
 use App\Models\User;
 use App\Notifications\Auth\AccountActivationNotification;
@@ -16,15 +17,15 @@ final class AccountActivationService
 
     public function __construct(private readonly AuthenticationAudit $audit) {}
 
-    public function sendInitial(User $user, string $locale, string $ipAddress): void
+    public function sendInitial(User $user, string $locale, string $ipAddress, QueuedLinkOrigin $linkOrigin): void
     {
-        $this->issue($user, $locale);
+        $this->issue($user, $locale, $linkOrigin);
         $this->recordSend($user->email, $ipAddress);
     }
 
-    public function resend(string $email, string $ipAddress, string $locale): void
+    public function resend(string $email, string $ipAddress, string $locale, QueuedLinkOrigin $linkOrigin): void
     {
-        DB::transaction(function () use ($email, $ipAddress, $locale): void {
+        DB::transaction(function () use ($email, $ipAddress, $locale, $linkOrigin): void {
             $user = User::query()->where('email', $email)->lockForUpdate()->first();
 
             if (! $user instanceof User || $user->email_verified_at !== null) {
@@ -38,7 +39,7 @@ final class AccountActivationService
                 return;
             }
 
-            $this->issue($user, $locale);
+            $this->issue($user, $locale, $linkOrigin);
             $this->recordSend($email, $ipAddress);
             $this->audit->record('activation_resent', ['user_id' => $user->id]);
         });
@@ -72,7 +73,7 @@ final class AccountActivationService
         });
     }
 
-    private function issue(User $user, string $locale): void
+    private function issue(User $user, string $locale, QueuedLinkOrigin $linkOrigin): void
     {
         $token = bin2hex(random_bytes(32));
 
@@ -81,7 +82,7 @@ final class AccountActivationService
             ['token_hash' => hash('sha256', $token), 'created_at' => now()],
         );
 
-        $user->notify((new AccountActivationNotification($token))->locale($locale));
+        $user->notify((new AccountActivationNotification($token, $linkOrigin))->locale($locale));
     }
 
     private function recordSend(string $email, string $ipAddress): void
