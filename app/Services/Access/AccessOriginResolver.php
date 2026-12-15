@@ -52,8 +52,14 @@ final readonly class AccessOriginResolver
         $listener = (string) $request->server('ACCESS_LISTENER', 'local');
         $origin = $request->getSchemeAndHttpHost();
         $host = $request->httpHost();
+        $localOrigins = config('access.local_origins', []);
+        $appUrl = rtrim((string) config('app.url', ''), '/');
 
-        if ($listener === 'local' && in_array($origin, config('access.local_origins', []), true)) {
+        if (str_starts_with($appUrl, 'http://')) {
+            $localOrigins[] = $appUrl;
+        }
+
+        if ($listener === 'local' && in_array($origin, $localOrigins, true)) {
             $context = new AccessContext('local', $origin, $host, false);
         } elseif ($listener === 'tunnel' && $origin === $this->store->current()) {
             $context = new AccessContext('external', $origin, $host, true);

@@ -33,6 +33,16 @@ final class AccessOriginContractTest extends TestCase
     }
 
     #[Test]
+    public function the_configured_local_app_url_serves_health_and_authentication_routes(): void
+    {
+        config()->set('app.url', 'http://zunera.local');
+
+        $this->asLocal('zunera.local')->get('http://zunera.local/up')->assertOk()->assertSee('Application up');
+        $this->asLocal('zunera.local')->getJson('http://zunera.local/api/v1/auth/session')->assertUnauthorized();
+        $this->asLocal('unknown.local')->get('http://unknown.local/up')->assertStatus(400);
+    }
+
+    #[Test]
     public function unknown_and_old_hosts_are_rejected_before_authentication(): void
     {
         $this->asLocal('attacker.example')->getJson('http://attacker.example/api/v1/auth/session')->assertStatus(400);
